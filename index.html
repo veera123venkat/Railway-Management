@@ -1,0 +1,661 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Railway Parts Management Portal</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns/dist/chartjs-adapter-date-fns.bundle.min.js"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" rel="stylesheet">
+    <style>
+        /* Custom Styles */
+        :root {
+            --primary-color: #1e3a8a; /* Deep Blue */
+            --secondary-color: #f59e0b; /* Amber */
+            --background-color: #f1f5f9; /* Slate 100 */
+            --card-background: #ffffff;
+        }
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: var(--background-color);
+        }
+        .sidebar {
+            background-color: var(--primary-color);
+            transition: width 0.3s;
+        }
+        .sidebar a, .sidebar button {
+            transition: background-color 0.3s, color 0.3s;
+        }
+        .sidebar a:hover, .sidebar button:hover, .sidebar a.active {
+            background-color: rgba(255, 255, 255, 0.1);
+        }
+        .main-content {
+            transition: margin-left 0.3s;
+        }
+        .card {
+            background-color: var(--card-background);
+            border-radius: 0.75rem;
+            box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+        }
+        .modal-backdrop {
+            background-color: rgba(0,0,0,0.5);
+        }
+        .page-section {
+            display: none;
+        }
+        .page-section.active {
+            display: block;
+        }
+        /* Chart.js heatmap-like legend */
+        .heatmap-legend {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            font-size: 0.875rem;
+        }
+        .legend-color {
+            width: 1rem;
+            height: 1rem;
+            border-radius: 0.25rem;
+        }
+    </style>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+</head>
+<body class="bg-slate-100">
+
+    <!-- Login Section -->
+    <div id="login-section" class="flex items-center justify-center min-h-screen bg-gray-900">
+        <div class="w-full max-w-md p-8 space-y-8 bg-white rounded-2xl shadow-lg">
+            <div class="text-center">
+                <img src="images/railway.webp" alt="Indian Railways Logo" class="w-30 h-30 mx-auto">
+                <h2 class="mt-6 text-3xl font-bold text-gray-900">
+                    Railway Parts Management Portal
+                </h2>
+                <p class="mt-2 text-sm text-gray-600">Sign in to your account</p>
+            </div>
+            <form id="login-form" class="mt-8 space-y-6">
+                <div class="relative">
+                    <label for="username" class="sr-only">Username</label>
+                    <input id="username" name="username" type="text" required class="relative block w-full px-3 py-3 border border-gray-300 placeholder-gray-500 text-gray-900 rounded-md focus:outline-none focus:ring-blue-500 focus:border-blue-500 focus:z-10 sm:text-sm" placeholder="Username (e.g., admin, vendor)">
+                </div>
+                <div class="relative">
+                    <label for="password" class="sr-only">Password</label>
+                    <input id="password" name="password" type="password" required class="relative block w-full px-3 py-3 border border-gray-300 placeholder-gray-500 text-gray-900 rounded-md focus:outline-none focus:ring-blue-500 focus:border-blue-500 focus:z-10 sm:text-sm" placeholder="Password">
+                </div>
+                <p id="login-error" class="text-red-500 text-sm text-center"></p>
+                <div>
+                    <button type="submit" class="group relative w-full flex justify-center py-3 px-4 border border-transparent text-sm font-medium rounded-md text-white bg-blue-800 hover:bg-blue-900 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500">
+                        Sign in
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Main Application -->
+    <div id="app-section" class="hidden">
+        <!-- Sidebar -->
+        <div id="sidebar" class="sidebar fixed top-0 left-0 h-full w-64 text-white p-4 flex flex-col">
+            <div class="flex items-center pb-4 border-b border-gray-500">
+                <img src="images/railway.webp" class="w-30 h-30 mr-2"><br>
+            </div>    
+                <h3 class="text-lg font-bold">Railway Parts Management System</h3>
+         
+            <nav id="main-nav" class="mt-8 flex-grow">
+                <!-- Navigation links will be populated by JS based on role -->
+            </nav>
+            <div class="pt-4 border-t border-gray-500">
+                <div id="user-profile" class="flex items-center">
+                    <!-- User info will be populated by JS -->
+                </div>
+                <button id="logout-btn" class="w-full text-left mt-4 p-2 rounded-lg">
+                    <i class="fas fa-sign-out-alt w-6"></i>
+                    <span>Logout</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Main Content -->
+        <div id="main-content" class="main-content ml-64">
+            <header class="bg-white shadow-md p-4 flex justify-between items-center">
+                 <h1 id="page-title" class="text-2xl font-bold text-gray-800">Dashboard</h1>
+                 <div class="flex items-center space-x-4">
+                    <i class="fas fa-bell text-gray-500 cursor-pointer"></i>
+                    <i class="fas fa-cog text-gray-500 cursor-pointer"></i>
+                 </div>
+            </header>
+
+            <main class="p-6">
+                <!-- Dashboard Section -->
+                <section id="dashboard-page" class="page-section">
+                    <!-- Stats Cards -->
+                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-6">
+                        <div class="card p-5 flex items-center">
+                            <i class="fas fa-box-open fa-3x text-blue-500"></i>
+                            <div class="ml-4">
+                                <p class="text-gray-500 text-sm">Total Inventory</p>
+                                <p class="text-2xl font-bold">1,450,230</p>
+                            </div>
+                        </div>
+                        <div class="card p-5 flex items-center">
+                            <i class="fas fa-exclamation-triangle fa-3x text-yellow-500"></i>
+                            <div class="ml-4">
+                                <p class="text-gray-500 text-sm">Warranty Alerts</p>
+                                <p class="text-2xl font-bold">82</p>
+                            </div>
+                        </div>
+                        <div class="card p-5 flex items-center">
+                            <i class="fas fa-check-circle fa-3x text-green-500"></i>
+                            <div class="ml-4">
+                                <p class="text-gray-500 text-sm">Inspections Today</p>
+                                <p class="text-2xl font-bold">124</p>
+                            </div>
+                        </div>
+                         <div class="card p-5 flex items-center">
+                            <i class="fas fa-shipping-fast fa-3x text-indigo-500"></i>
+                            <div class="ml-4">
+                                <p class="text-gray-500 text-sm">New Lots Added</p>
+                                <p class="text-2xl font-bold">15</p>
+                            </div>
+                        </div>
+                    </div>
+                    <!-- AI Analytics -->
+                    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                        <div class="lg:col-span-2 card p-5">
+                            <h3 class="font-bold mb-4">Vendor Performance Heatmap</h3>
+                            <canvas id="vendorPerformanceChart"></canvas>
+                            <div class="heatmap-legend mt-4 justify-center">
+                                <span>Low</span>
+                                <div class="legend-color bg-red-400"></div>
+                                <div class="legend-color bg-yellow-400"></div>
+                                <div class="legend-color bg-green-400"></div>
+                                <span>High</span>
+                            </div>
+                        </div>
+                        <div class="card p-5">
+                            <h3 class="font-bold mb-4">Lot Failure Prediction</h3>
+                             <canvas id="lotFailureChart"></canvas>
+                        </div>
+                        <div class="lg:col-span-3 card p-5">
+                             <h3 class="font-bold mb-4">Exception Reporting & Alerts</h3>
+                             <div class="space-y-3">
+                                <div class="p-3 bg-red-100 border-l-4 border-red-500 text-red-700">
+                                    <p><span class="font-bold">Critical:</span> Lot #BN-58221 from 'RailTech Corp' shows 85% failure probability.</p>
+                                </div>
+                                <div class="p-3 bg-yellow-100 border-l-4 border-yellow-500 text-yellow-700">
+                                     <p><span class="font-bold">Warning:</span> 'Steel Dynamics' has a 25% drop in quality score this quarter.</p>
+                                </div>
+                                 <div class="p-3 bg-blue-100 border-l-4 border-blue-500 text-blue-700">
+                                     <p><span class="font-bold">Info:</span> 500 units of 'Axle Bearing Assembly' warranty expiring in 30 days.</p>
+                                </div>
+                             </div>
+                        </div>
+                    </div>
+                </section>
+                
+                <!-- Part Management Section -->
+                <section id="parts-page" class="page-section">
+                    <div class="card p-5">
+                        <div class="flex justify-between items-center mb-4">
+                            <h2 class="text-xl font-bold">Manage Part Lots</h2>
+                            <button id="add-lot-btn" class="bg-blue-800 text-white px-4 py-2 rounded-lg hover:bg-blue-900">
+                                <i class="fas fa-plus"></i> Register New Lot
+                            </button>
+                        </div>
+                        <!-- Parts Table -->
+                        <div class="overflow-x-auto">
+                            <table class="min-w-full bg-white">
+                                <thead class="bg-gray-200">
+                                    <tr>
+                                        <th class="py-2 px-4 text-left">Lot No</th>
+                                        <th class="py-2 px-4 text-left">Part Name</th>
+                                        <th class="py-2 px-4 text-left">Vendor</th>
+                                        <th class="py-2 px-4 text-left">Manufacture Date</th>
+                                        <th class="py-2 px-4 text-left">Warranty End</th>
+                                        <th class="py-2 px-4 text-left">Status</th>
+                                        <th class="py-2 px-4 text-center">Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="parts-table-body">
+                                    <!-- Populated by JS -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Inspection Management Section -->
+                <section id="inspections-page" class="page-section">
+                    <div class="card p-5">
+                         <div class="flex justify-between items-center mb-4">
+                            <h2 class="text-xl font-bold">Inspection Records</h2>
+                            <div class="w-1/3">
+                                <input type="text" placeholder="Search by Lot No or Part Name..." class="w-full px-3 py-2 border rounded-lg">
+                            </div>
+                         </div>
+                         <!-- Inspections Table -->
+                        <div class="overflow-x-auto">
+                            <table class="min-w-full bg-white">
+                                <thead class="bg-gray-200">
+                                    <tr>
+                                        <th class="py-2 px-4 text-left">Lot No</th>
+                                        <th class="py-2 px-4 text-left">Part Name</th>
+                                        <th class="py-2 px-4 text-left">Inspection Type</th>
+                                        <th class="py-2 px-4 text-left">Date</th>
+                                        <th class="py-2 px-4 text-left">Result</th>
+                                        <th class="py-2 px-4 text-left">Inspector</th>
+                                        <th class="py-2 px-4 text-center">Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="inspections-table-body">
+                                    <!-- Populated by JS -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </section>
+                
+                <!-- Inventory & Warranty Section -->
+                <section id="inventory-page" class="page-section">
+                     <div class="card p-5">
+                        <h2 class="text-xl font-bold mb-4">Inventory & Warranty Status</h2>
+                        <!-- Inventory Table -->
+                        <div class="overflow-x-auto">
+                            <table class="min-w-full bg-white">
+                                <thead class="bg-gray-200">
+                                    <tr>
+                                        <th class="py-2 px-4 text-left">Part Name</th>
+                                        <th class="py-2 px-4 text-left">SKU</th>
+                                        <th class="py-2 px-4 text-left">Total Quantity</th>
+                                        <th class="py-2 px-4 text-left">Depot Location</th>
+                                        <th class="py-2 px-4 text-left">Aging</th>
+                                        <th class="py-2 px-4 text-left">Warranty Status</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="inventory-table-body">
+                                    <!-- Populated by JS -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- UDM & TMS Integration Section -->
+                <section id="integration-page" class="page-section">
+                     <div class="card p-5">
+                        <h2 class="text-xl font-bold mb-4">UDM & TMS Integration</h2>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                            <div class="border p-4 rounded-lg">
+                                <h3 class="font-semibold text-lg mb-2">UDM (User Depot Module) Sync</h3>
+                                <p class="text-gray-600 mb-4">Sync part scan data and inventory levels with the UDM.</p>
+                                <button class="bg-indigo-600 text-white px-4 py-2 rounded-lg hover:bg-indigo-700" onclick="mockApiSync('UDM')">
+                                    <i class="fas fa-sync-alt"></i> Push Full Update to UDM
+                                </button>
+                            </div>
+                             <div class="border p-4 rounded-lg">
+                                <h3 class="font-semibold text-lg mb-2">TMS (Track Management System) Sync</h3>
+                                <p class="text-gray-600 mb-4">Push in-service inspection updates and part status to the TMS.</p>
+                                <button class="bg-teal-600 text-white px-4 py-2 rounded-lg hover:bg-teal-700" onclick="mockApiSync('TMS')">
+                                    <i class="fas fa-sync-alt"></i> Push Updates to TMS
+                                </button>
+                            </div>
+                        </div>
+                     </div>
+                </section>
+
+                <!-- Audit Trail Section -->
+                <section id="audit-page" class="page-section">
+                    <div class="card p-5">
+                        <h2 class="text-xl font-bold mb-4">System Audit Trail</h2>
+                        <p class="text-gray-600 mb-4">Immutable logs of all system activities.</p>
+                        <div class="bg-gray-800 text-white font-mono text-sm p-4 rounded-lg h-96 overflow-y-auto">
+                            <pre id="audit-log-content"><!-- Populated by JS --></pre>
+                        </div>
+                    </div>
+                </section>
+
+            </main>
+        </div>
+    </div>
+    
+    <!-- Modals -->
+    <div id="add-lot-modal" class="fixed inset-0 z-50 modal-backdrop items-center justify-center hidden">
+        <div class="bg-white rounded-lg shadow-xl w-full max-w-2xl p-6">
+            <h2 class="text-xl font-bold mb-4">Register Bulk Supply Lot</h2>
+            <form id="add-lot-form">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <input type="text" placeholder="Lot Number" class="p-2 border rounded" required>
+                    <input type="text" placeholder="Part Name" class="p-2 border rounded" required>
+                    <select class="p-2 border rounded">
+                        <option>Select Vendor</option>
+                        <option>RailTech Corp</option>
+                        <option>Steel Dynamics</option>
+                        <option>Infra Parts Ltd</option>
+                    </select>
+                    <input type="date" placeholder="Manufacture Date" class="p-2 border rounded" required>
+                    <input type="date" placeholder="Warranty Expiration" class="p-2 border rounded" required>
+                     <input type="number" placeholder="Quantity" class="p-2 border rounded" required>
+                </div>
+                <div class="mt-4">
+                    <label class="block mb-2">Link QR Code Data (CSV/Excel)</label>
+                    <input type="file" class="w-full p-2 border rounded">
+                </div>
+                <div class="mt-6 flex justify-end gap-4">
+                    <button type="button" class="px-4 py-2 bg-gray-300 rounded" onclick="closeModal('add-lot-modal')">Cancel</button>
+                    <button type="submit" class="px-4 py-2 bg-blue-800 text-white rounded">Register Lot</button>
+                </div>
+            </form>
+        </div>
+    </div>
+    
+    <div id="toast-notification" class="fixed bottom-5 right-5 bg-green-500 text-white py-2 px-4 rounded-lg shadow-lg opacity-0 transition-opacity duration-300">
+        <p>Action was successful!</p>
+    </div>
+
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            // Mock Data
+            const mockData = {
+                parts: [
+                    { lotNo: 'BN-58221', name: 'Brake Pad Set', vendor: 'RailTech Corp', mfgDate: '2023-01-15', warrantyEnd: '2026-01-14', status: 'In Stock' },
+                    { lotNo: 'AX-98745', name: 'Axle Bearing Assembly', vendor: 'Steel Dynamics', mfgDate: '2022-11-20', warrantyEnd: '2025-11-19', status: 'In Service' },
+                    { lotNo: 'WH-33210', name: 'Wheelset High-Speed', vendor: 'Infra Parts Ltd', mfgDate: '2023-05-10', warrantyEnd: '2028-05-09', status: 'In Stock' },
+                ],
+                inspections: [
+                    { lotNo: 'BN-58221', name: 'Brake Pad Set', type: 'Manufacturing', date: '2023-01-14', result: 'Pass', inspector: 'John Doe' },
+                    { lotNo: 'AX-98745', name: 'Axle Bearing Assembly', type: 'Depot-Level', date: '2023-08-05', result: 'Pass', inspector: 'Jane Smith' },
+                     { lotNo: 'AX-98745', name: 'Axle Bearing Assembly', type: 'In-Service', date: '2024-02-10', result: 'Minor Wear', inspector: 'Depot-Bot-01' },
+                ],
+                inventory: [
+                    { name: 'Brake Pad Set', sku: 'RP-BP-001', quantity: 1200, location: 'Central Depot', aging: '250 days', warranty: '<span class="text-green-600 font-semibold">Active</span>' },
+                    { name: 'Axle Bearing Assembly', sku: 'RP-AB-005', quantity: 850, location: 'North Depot', aging: '450 days', warranty: '<span class="text-yellow-600 font-semibold">Expires in 6 months</span>' },
+                    { name: 'Wheelset High-Speed', sku: 'RP-WH-002', quantity: 50, location: 'Central Depot', aging: '180 days', warranty: '<span class="text-green-600 font-semibold">Active</span>' },
+                    { name: 'Signal Lamp Housing', sku: 'RP-SL-019', quantity: 3000, location: 'West Depot', aging: '600 days', warranty: '<span class="text-red-600 font-semibold">Expired</span>' },
+                ],
+                 auditLog: []
+            };
+
+            const users = {
+                admin: { password: 'password', role: 'Admin', name: 'Admin User' },
+                vendor: { password: 'password', role: 'Vendor', name: 'RailTech Rep' },
+                inspector: { password: 'password', role: 'Inspector', name: 'Jane Smith' },
+                depotmanager: { password: 'password', role: 'Depot Manager', name: 'Mike Johnson' }
+            };
+
+            const rolePermissions = {
+                Admin: ['dashboard', 'parts', 'inspections', 'inventory', 'integration', 'audit'],
+                Vendor: ['dashboard', 'parts'],
+                Inspector: ['inspections'],
+                'Depot Manager': ['dashboard', 'inventory', 'inspections']
+            };
+
+            const navItems = {
+                dashboard: { name: 'Dashboard', icon: 'fa-chart-line' },
+                parts: { name: 'Part Management', icon: 'fa-cogs' },
+                inspections: { name: 'Inspections', icon: 'fa-clipboard-check' },
+                inventory: { name: 'Inventory & Warranty', icon: 'fa-boxes' },
+                integration: { name: 'UDM/TMS Integration', icon: 'fa-sync-alt' },
+                audit: { name: 'Audit Trail', icon: 'fa-history' },
+            };
+            
+            // DOM Elements
+            const loginSection = document.getElementById('login-section');
+            const appSection = document.getElementById('app-section');
+            const loginForm = document.getElementById('login-form');
+            const loginError = document.getElementById('login-error');
+            const logoutBtn = document.getElementById('logout-btn');
+            const mainNav = document.getElementById('main-nav');
+            const userProfile = document.getElementById('user-profile');
+            const pageTitle = document.getElementById('page-title');
+
+            // Chart Instances
+            let vendorPerformanceChartInstance = null;
+            let lotFailureChartInstance = null;
+
+
+            // --- FUNCTIONS ---
+            
+            function showToast(message) {
+                const toast = document.getElementById('toast-notification');
+                toast.textContent = message;
+                toast.classList.remove('opacity-0');
+                setTimeout(() => {
+                    toast.classList.add('opacity-0');
+                }, 3000);
+            }
+            
+            function addAuditLog(user, action, details) {
+                const timestamp = new Date().toISOString();
+                mockData.auditLog.unshift({ timestamp, user, action, details });
+                renderAuditLog();
+            }
+
+            // --- RENDER FUNCTIONS ---
+            function renderPartsTable() {
+                const tbody = document.getElementById('parts-table-body');
+                tbody.innerHTML = mockData.parts.map(part => `
+                    <tr class="border-b">
+                        <td class="py-2 px-4">${part.lotNo}</td>
+                        <td class="py-2 px-4">${part.name}</td>
+                        <td class="py-2 px-4">${part.vendor}</td>
+                        <td class="py-2 px-4">${part.mfgDate}</td>
+                        <td class="py-2 px-4">${part.warrantyEnd}</td>
+                        <td class="py-2 px-4"><span class="px-2 py-1 rounded-full text-xs ${part.status === 'In Stock' ? 'bg-green-200 text-green-800' : 'bg-blue-200 text-blue-800'}">${part.status}</span></td>
+                        <td class="py-2 px-4 text-center">
+                            <button class="text-blue-600 hover:text-blue-800"><i class="fas fa-eye"></i></button>
+                            <button class="text-yellow-600 hover:text-yellow-800 ml-2"><i class="fas fa-qrcode"></i></button>
+                        </td>
+                    </tr>
+                `).join('');
+            }
+
+            function renderInspectionsTable() {
+                const tbody = document.getElementById('inspections-table-body');
+                tbody.innerHTML = mockData.inspections.map(insp => `
+                    <tr class="border-b">
+                        <td class="py-2 px-4">${insp.lotNo}</td>
+                        <td class="py-2 px-4">${insp.name}</td>
+                        <td class="py-2 px-4">${insp.type}</td>
+                        <td class="py-2 px-4">${insp.date}</td>
+                        <td class="py-2 px-4"><span class="font-semibold ${insp.result === 'Pass' ? 'text-green-600' : 'text-yellow-600'}">${insp.result}</span></td>
+                        <td class="py-2 px-4">${insp.inspector}</td>
+                        <td class="py-2 px-4 text-center">
+                           <button class="text-blue-600 hover:text-blue-800"><i class="fas fa-file-alt"></i> View Report</button>
+                        </td>
+                    </tr>
+                `).join('');
+            }
+            
+            function renderInventoryTable() {
+                const tbody = document.getElementById('inventory-table-body');
+                tbody.innerHTML = mockData.inventory.map(item => `
+                    <tr class="border-b">
+                        <td class="py-2 px-4 font-semibold">${item.name}</td>
+                        <td class="py-2 px-4">${item.sku}</td>
+                        <td class="py-2 px-4">${item.quantity.toLocaleString()}</td>
+                        <td class="py-2 px-4">${item.location}</td>
+                        <td class="py-2 px-4">${item.aging}</td>
+                        <td class="py-2 px-4">${item.warranty}</td>
+                    </tr>
+                `).join('');
+            }
+
+            function renderAuditLog() {
+                const content = document.getElementById('audit-log-content');
+                content.innerHTML = mockData.auditLog.map(log => 
+                    `<span>[${log.timestamp}]</span> <span class="text-green-400">${log.user}</span>: <span class="text-yellow-400">${log.action}</span> - <span>${log.details}</span>`
+                ).join('\n');
+            }
+            
+            function navigateTo(pageId) {
+                document.querySelectorAll('.page-section').forEach(p => p.classList.remove('active'));
+                document.getElementById(`${pageId}-page`).classList.add('active');
+                
+                document.querySelectorAll('#main-nav a').forEach(a => a.classList.remove('active'));
+                document.querySelector(`#main-nav a[data-page="${pageId}"]`).classList.add('active');
+
+                pageTitle.textContent = navItems[pageId].name;
+            }
+
+            function setupDashboardCharts() {
+                if (vendorPerformanceChartInstance) {
+                    vendorPerformanceChartInstance.destroy();
+                }
+                if (lotFailureChartInstance) {
+                    lotFailureChartInstance.destroy();
+                }
+
+                const vendorCtx = document.getElementById('vendorPerformanceChart').getContext('2d');
+                vendorPerformanceChartInstance = new Chart(vendorCtx, {
+                    type: 'bar',
+                    data: {
+                        labels: ['RailTech Corp', 'Steel Dynamics', 'Infra Parts Ltd', 'AxleWorks', 'BrakeSys'],
+                        datasets: [{
+                            label: 'Quality Score',
+                            data: [92, 78, 88, 65, 95],
+                            backgroundColor: [
+                                'rgba(75, 192, 192, 0.6)', // Green
+                                'rgba(255, 206, 86, 0.6)', // Yellow
+                                'rgba(75, 192, 192, 0.6)', // Green
+                                'rgba(255, 99, 132, 0.6)',  // Red
+                                'rgba(75, 192, 192, 0.6)'  // Green
+                            ],
+                            borderColor: [
+                                'rgba(75, 192, 192, 1)',
+                                'rgba(255, 206, 86, 1)',
+                                'rgba(75, 192, 192, 1)',
+                                'rgba(255, 99, 132, 1)',
+                                'rgba(75, 192, 192, 1)'
+                            ],
+                            borderWidth: 1
+                        }]
+                    },
+                    options: {
+                        scales: { y: { beginAtZero: true, max: 100 } },
+                        plugins: { legend: { display: false } }
+                    }
+                });
+
+                const failureCtx = document.getElementById('lotFailureChart').getContext('2d');
+                lotFailureChartInstance = new Chart(failureCtx, {
+                    type: 'line',
+                    data: {
+                        labels: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun'],
+                        datasets: [{
+                            label: 'Lot BN-58221 Failure %',
+                            data: [5, 8, 15, 30, 55, 85],
+                            fill: true,
+                            borderColor: 'rgb(255, 99, 132)',
+                            backgroundColor: 'rgba(255, 99, 132, 0.2)',
+                            tension: 0.4
+                        }]
+                    },
+                    options: {
+                        plugins: { legend: { display: true } }
+                    }
+                });
+            }
+
+            function setupUIForRole(user) {
+                // Populate Navbar
+                const permissions = rolePermissions[user.role];
+                mainNav.innerHTML = permissions.map(key => `
+                    <a href="#" data-page="${key}" class="flex items-center p-2 rounded-lg mb-2">
+                        <i class="fas ${navItems[key].icon} w-6"></i>
+                        <span class="ml-3">${navItems[key].name}</span>
+                    </a>
+                `).join('');
+
+                // Populate User Profile
+                userProfile.innerHTML = `
+                    <i class="fas fa-user-circle fa-2x"></i>
+                    <div class="ml-3">
+                        <p class="font-bold">${user.name}</p>
+                        <p class="text-sm text-gray-300">${user.role}</p>
+                    </div>
+                `;
+                
+                // Add nav event listeners
+                mainNav.querySelectorAll('a').forEach(link => {
+                    link.addEventListener('click', (e) => {
+                        e.preventDefault();
+                        navigateTo(link.dataset.page);
+                    });
+                });
+                
+                // Set initial page
+                if (permissions.length > 0) {
+                   navigateTo(permissions[0]);
+                }
+            }
+
+
+            // --- LOGIN/LOGOUT LOGIC ---
+            loginForm.addEventListener('submit', (e) => {
+                e.preventDefault();
+                const username = e.target.username.value.toLowerCase();
+                const password = e.target.password.value;
+                const user = users[username];
+
+                if (user && user.password === password) {
+                    loginSection.classList.add('hidden');
+                    appSection.classList.remove('hidden');
+                    
+                    localStorage.setItem('loggedInUser', JSON.stringify(user));
+                    
+                    setupUIForRole(user);
+                    renderPartsTable();
+                    renderInspectionsTable();
+                    renderInventoryTable();
+                    addAuditLog(user.name, 'LOGIN', 'User successfully logged in.');
+                    renderAuditLog(); // render after first log
+                    setupDashboardCharts();
+
+                } else {
+                    loginError.textContent = 'Invalid username or password.';
+                }
+            });
+
+            logoutBtn.addEventListener('click', () => {
+                const user = JSON.parse(localStorage.getItem('loggedInUser'));
+                addAuditLog(user.name, 'LOGOUT', 'User logged out.');
+                localStorage.removeItem('loggedInUser');
+                
+                appSection.classList.add('hidden');
+                loginSection.classList.remove('hidden');
+                loginForm.reset();
+                loginError.textContent = '';
+            });
+
+            // Modals
+            window.openModal = (id) => document.getElementById(id).classList.replace('hidden', 'flex');
+            window.closeModal = (id) => document.getElementById(id).classList.replace('flex', 'hidden');
+            
+            document.getElementById('add-lot-btn').addEventListener('click', () => openModal('add-lot-modal'));
+            
+            document.getElementById('add-lot-form').addEventListener('submit', (e) => {
+                e.preventDefault();
+                closeModal('add-lot-modal');
+                showToast('New lot registered successfully!');
+                const user = JSON.parse(localStorage.getItem('loggedInUser'));
+                addAuditLog(user.name, 'PART_MANAGEMENT', 'Registered a new bulk supply lot.');
+            });
+            
+            // Mock API Sync
+            window.mockApiSync = (system) => {
+                showToast(`Pushing updates to ${system}...`);
+                const user = JSON.parse(localStorage.getItem('loggedInUser'));
+                setTimeout(() => {
+                    showToast(`Sync with ${system} completed successfully!`);
+                    addAuditLog(user.name, 'INTEGRATION', `Performed data sync with ${system}.`);
+                }, 2000);
+            };
+
+        });
+    </script>
+</body>
+</html>
